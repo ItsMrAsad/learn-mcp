@@ -1,0 +1,36 @@
+{
+  // The Worker's name. Each step deploys as its own Worker, so earlier steps stay live.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-05",
+  "main": "src/index.ts",
+  // The day this step was created, in UTC. Node.js compatibility is on by
+  // default from 2026-08-04, so no nodejs_compat flag is needed.
+  "compatibility_date": "2026-12-03",
+  "observability": {
+    "enabled": true
+  },
+  // Serve on <name>.<you>.workers.dev. Preview URLs stay off: sign-in tokens
+  // are issued only for the main address, so a preview copy couldn't sign in.
+  "workers_dev": true,
+  "preview_urls": false,
+  // The public address Better Auth issues tokens for. Not a secret.
+  // Locally, .dev.vars overrides it with http://localhost:8787.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-05.iammrqureshi.workers.dev"
+  },
+  // The business data (sales) lives in Neon Postgres, reached with the
+  // DATABASE_URL secret (wrangler secret put DATABASE_URL; .dev.vars locally).
+  // Step 6 puts Hyperdrive in front of it. The KV notes from steps 2 to 4 are gone.
+  //
+  // D1 holds ONLY auth data (users, sessions, companies, members, OAuth
+  // clients and tokens). This step has its own, never step 4's. Create it with:
+  //   npx wrangler d1 create learn-mcp-step-05-auth
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-05-auth",
+      "database_id": "bbd1ab76-af94-45cd-88e8-3a26fb49c207",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+// Starts a real Postgres (PGlite, Postgres compiled to WebAssembly) for the
+// test run and applies the same migrations as Neon, with the same runner.
+// Tests then talk to it over TCP with pg, exactly like the Worker talks to
+// Neon. No mock: a wrong SQL statement fails here just as it would on Neon.
+
+import { PGlite } from "@electric-sql/pglite";
+import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
+import pg from "pg";
+import { applyMigrations } from "../scripts/migrate-lib.ts";
+
+export default async function () {
+  const port = Number(process.env.TEST_PG_PORT);
+  const db = await PGlite.create();
+  const server = new PGLiteSocketServer({ db, port, host: "127.0.0.1", maxConnections: 20 });
+  await server.start();
+
+  const client = new pg.Client({ connectionString: `postgresql://postgres@127.0.0.1:${port}/postgres` });
+  await client.connect();
+  await applyMigrations(client, () => {});
+  // Running them twice must do nothing: the runner remembers what it applied.
+  const second = await applyMigrations(client, () => {});
+  if (second.length !== 0) throw new Error("Migrations ran twice");
+  await client.end();
+
+  return async () => {
+    await server.stop();
+    await db.close();
+  };
+}
