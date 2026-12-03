@@ -1,0 +1,42 @@
+{
+  // The Worker's name. Each step deploys as its own Worker, so earlier steps stay live.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-04",
+  "main": "src/index.ts",
+  // The day this step was created, in UTC. Node.js compatibility is on by
+  // default from 2026-08-04, so no nodejs_compat flag is needed.
+  "compatibility_date": "2026-12-03",
+  "observability": {
+    "enabled": true
+  },
+  // Serve on <name>.<you>.workers.dev. Preview URLs stay off: sign-in tokens
+  // are issued only for the main address, so a preview copy couldn't sign in.
+  "workers_dev": true,
+  "preview_urls": false,
+  // The public address Better Auth issues tokens for. Not a secret.
+  // Locally, .dev.vars overrides it with http://localhost:8787.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-04.iammrqureshi.workers.dev"
+  },
+  // The notes live in Workers KV, never in the Worker's memory.
+  // Create the namespace with:
+  //   npx wrangler kv namespace create learn-mcp-step-04-notes
+  // then paste the id it prints below.
+  "kv_namespaces": [
+    {
+      "binding": "NOTES",
+      "id": "bf3e12fc5a314dd89fd21700e2fdb2c6"
+    }
+  ],
+  // D1 holds ONLY auth data (users, sessions, companies, members, OAuth
+  // clients and tokens). Create it with:
+  //   npx wrangler d1 create learn-mcp-step-04-auth
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-04-auth",
+      "database_id": "6db019fa-e71d-4303-9f70-c33fc2beef47",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
