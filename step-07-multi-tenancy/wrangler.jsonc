@@ -1,0 +1,57 @@
+{
+  // The Worker's name. Each step deploys as its own Worker, so earlier steps stay live.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-07",
+  "main": "src/index.ts",
+  // The day this step was created, in UTC. Node.js compatibility is on by
+  // default from 2026-08-04, so no nodejs_compat flag is needed.
+  "compatibility_date": "2026-12-08",
+  "observability": {
+    "enabled": true
+  },
+  // Serve on <name>.<you>.workers.dev. Preview URLs stay off: sign-in tokens
+  // are issued only for the main address, so a preview copy couldn't sign in.
+  "workers_dev": true,
+  "preview_urls": false,
+  // The public address Better Auth issues tokens for. Not a secret.
+  // Locally, .dev.vars overrides it with http://localhost:8787.
+  "vars": {
+    "BETTER_AUTH_URL": "https://learn-mcp-step-07.iammrqureshi.workers.dev"
+  },
+  // The business data (sales) lives in Neon, on this step's own branch
+  // (step-07). The Worker reaches it ONLY through Hyperdrive, which pools
+  // connections and logs in as stockroom_app (no BYPASSRLS). There is no
+  // DATABASE_URL secret any more. The Hyperdrive config is made by
+  //   npm run db:app-role -- prod
+  // with query caching OFF: a cache keyed on the SQL text can't see which
+  // company a transaction set, so it could hand one company another's rows.
+  // Locally, `wrangler dev` uses CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+  // from the git-ignored .env file if a local database is configured.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "fe8f34e053ad4d45aa65e2721946d84a"
+    },
+    {
+      "binding": "HYPERDRIVE_ENTERPRISE",
+      "id": "5b2e39fcbf8e4088ab67b3058fabab2c"
+    }
+  ],
+  // D1 holds ONLY auth data (users, sessions, companies, members, OAuth
+  // clients and tokens). Create this step's database with:
+  //   npx wrangler d1 create learn-mcp-step-07-auth
+  "kv_namespaces": [
+    {
+      "binding": "SETTINGS_CACHE",
+      "id": "fa08e01b1a194f36aba796ead1401b86"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "learn-mcp-step-07-auth",
+      "database_id": "38841019-de2e-4aa0-b7f6-6d1ab78a7444",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

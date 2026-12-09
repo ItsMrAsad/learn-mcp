@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "es2024",
+    "lib": ["es2024"],
+    "module": "esnext",
+    // Wrangler bundles the code with esbuild, so TypeScript only type-checks.
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "isolatedModules": true,
+    // Node runs the scripts as .ts directly, so they import each other with .ts.
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["./worker-configuration.d.ts", "node", "@cloudflare/vitest-plugin/types"]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "vitest.config.ts"]
+}
