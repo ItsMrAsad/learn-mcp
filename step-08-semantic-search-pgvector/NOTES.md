@@ -27,14 +27,12 @@ The Step 08 Worker is deployed. An anonymous MCP request returned the expected 4
 
 | Client and company | Discount question | Question outside the sales policy |
 | --- | --- | --- |
-| Claude · Anas’s Shared company | A 12% discount requires manager approval. Claude cited **Sales policy, line 1**, which sets the limit at **5%**. | Claude searched Stockroom and said the sales policy does not cover parental leave. |
-| ChatGPT · Asad’s Enterprise company | A 12% discount is allowed without manager approval. ChatGPT cited **Sales policy, line 1**, which sets the limit at **15%**. | For the office Wi-Fi question, ChatGPT reported `abstained: true` and zero matching passages. |
+| Claude · Anas’s Shared company | A 12% discount requires manager approval. Claude cited **Sales policy, line 1**, which sets the limit at **5%**. [Screenshot](claude.png) | Claude searched Stockroom and said the sales policy does not cover parental leave. [Screenshot](claude-abstain.png) |
+| ChatGPT · Asad’s Enterprise company | A 12% discount is allowed without manager approval. ChatGPT cited **Sales policy, line 1**, which sets the limit at **15%**. [Screenshot](chatgpt.png) | For the office Wi-Fi question, ChatGPT reported `abstained: true` and zero matching passages. [Screenshot](chatgpt-abstain.png) |
 
 The same discount question retrieved each signed-in company’s rule. A separate backend check using the restricted database role and bge-m3 ranked **Vaccine Cooler 25L** first for the temperature-sensitive vaccine transport query in both companies.
 
 On the demo data, `EXPLAIN` showed Postgres scanning the company’s entries by the primary-key index and sorting by cosine distance. Both semantic and keyword search ranked the requested product first for the three catalog names tested.
-
-Save the four client screenshots in this folder as `claude.png`, `chatgpt.png`, `claude-abstain.png`, and `chatgpt-abstain.png`. The [submission checklist](README.md#submission-checklist) lists the evidence for the final tag.
 
 Project defence video pending.
 
