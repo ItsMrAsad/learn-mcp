@@ -1,0 +1,62 @@
+{
+  "name": "learn-mcp-step-11",
+  "version": "0.11.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build:widgets && cf dev",
+    "deploy": "npm run build:widgets && cf deploy",
+    "typecheck": "cf workers types && tsc && tsc -p widgets/tsconfig.json",
+    "test": "npm run build:widgets && vitest run",
+    "embed": "node scripts/embed.ts",
+    "preeval:retrieval": "npm run build:widgets",
+    "eval:retrieval": "node scripts/eval-retrieval.ts",
+    "auth:generate": "auth generate --config scripts/auth-schema.ts --output migrations/0001_better_auth.sql",
+    "auth:verify-link": "node scripts/bootcamp-auth.ts verify-link",
+    "db:migrate:local": "node scripts/migrate-auth.ts --local",
+    "db:migrate:remote": "node scripts/migrate-auth.ts",
+    "db:migrate": "node scripts/migrate.ts",
+    "db:migrate:all": "node scripts/migrate.ts all",
+    "db:app-role": "node scripts/app-role.ts",
+    "db:seed": "node scripts/seed-company.ts",
+    "db:locate": "node scripts/seed-company.ts --locate",
+    "db:generate-sales": "node scripts/generate-flat-sales.ts",
+    "build": "npm run build:widgets && cf build",
+    "build:widgets": "node scripts/build-widgets.mjs"
+  },
+  "dependencies": {
+    "@better-auth/cimd": "1.7.29",
+    "@better-auth/core": "1.7.29",
+    "@better-auth/mcp": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.34.1",
+    "better-auth": "1.7.29",
+    "pg": "8.23.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.2",
+    "@cloudflare/vitest-plugin": "1.11.2",
+    "@electric-sql/pglite": "0.6.1",
+    "@electric-sql/pglite-pgvector": "0.1.1",
+    "@electric-sql/pglite-socket": "0.3.1",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "auth": "1.7.29",
+    "cf": "1.0.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261129.1": true
+  }
+}
