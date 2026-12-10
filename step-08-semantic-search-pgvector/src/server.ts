@@ -1,0 +1,295 @@
+import { env } from "cloudflare:workers";
+import { createMcpHandler } from "agents/mcp/server";
+import { McpServer, type ServerContext } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { registerCompanyTools } from "./company-tools";
+import { registerRetrievalTools } from "./retrieval-tools";
+import { forTenant } from "./db";
+import { BadInput, CreateOrderInput, ListOrdersInput, SummaryInput, createOrder, listOrders, salesSummary } from "./orders";
+import { COMPARISONS, ComparisonName, QUESTIONS, QuestionName, answerQuestion, compareDesigns, describeSchema } from "./sales";
+import { getTenant, tenantLogContext } from "./tenant";
+
+// A recoverable error: the model reads the text and can fix its next call.
+function toolError(message: string) {
+  return { isError: true, content: [{ type: "text" as const, text: message }] };
+}
+
+// A database problem becomes a clear tool error instead of a crash.
+async function safely<T>(ctx: ServerContext, work: () => Promise<T>) {
+  const tenant = getTenant(ctx);
+  try {
+    return await work();
+  } catch (error) {
+    // Our own validation messages are safe to show and tell the model how to fix the call.
+    if (error instanceof BadInput) return toolError(error.message);
+    // Database messages can include row values. Keep them out of logs.
+    console.error("Sales query failed", tenantLogContext(tenant));
+    return toolError("The sales database didn't answer just now. Try again in a moment.");
+  }
+}
+
+const money = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+const Row = z.record(z.string(), z.unknown());
+const questionList = Object.entries(QUESTIONS)
+  .map(([name, q]) => `${name} (${q.describe.toLowerCase()})`)
+  .join("; ");
+
+// Builds a fresh MCP server for ONE request. Sales data lives in Neon, auth
+// data in D1; nothing about a request is kept in the Worker's memory.
+export function buildServer(): McpServer {
+  const server = new McpServer({ name: "learn-mcp-step-08", version: "0.8.0" });
+
+  server.registerTool(
+    "describe_schema",
+    {
+      title: "Describe the sales database",
+      description:
+        "Describe the company's sales database: its tables (categories, customers, products, orders, order_items), " +
+        "their columns, and their primary, foreign and unique keys. Use this when the user asks how the data is " +
+        "organised, what a table holds, or how tables relate.",
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        tables: z.array(
+          z.object({
+            table: z.string(),
+            columns: z.array(z.object({ name: z.string(), type: z.string(), nullable: z.boolean() })),
+            keys: z.array(z.object({ type: z.string(), columns: z.string(), references: z.string().nullable() })),
+          }),
+        ),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (_args, ctx) => {
+      return safely(ctx, async () => {
+        const tables = await forTenant(ctx, describeSchema);
+        const text = tables
+          .map((t) => {
+            const keys = t.keys.map((k) => `${k.type} (${k.columns})${k.references ? ` -> ${k.references}` : ""}`);
+            return `${t.table}: ${t.columns.map((c) => c.name).join(", ")}\n  keys: ${keys.join("; ")}`;
+          })
+          .join("\n");
+        return { content: [{ type: "text" as const, text }], structuredContent: { tables } };
+      });
+    },
+  );
+
+  server.registerTool(
+    "answer_business_question",
+    {
+      title: "Answer a sales question",
+      description:
+        "Answer a question about the company's own sales by running one of ten fixed, safe queries. " +
+        "Use it for questions like \"who bought the most?\", \"what sells best?\" or \"how did each month go?\". " +
+        `Pick the closest question: ${questionList}.`,
+      inputSchema: z.object({
+        question: QuestionName.describe("Which question to answer"),
+        limit: z.number().int().min(1).max(24).default(10).describe("How many rows to return, 1 to 24"),
+      }),
+      outputSchema: z.object({ question: z.string(), rows: z.array(Row) }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ question, limit }, ctx) => {
+      const { orgId } = getTenant(ctx);
+      return safely(ctx, async () => {
+        // The company comes from the verified token, never from the model.
+        const rows = await forTenant(ctx, (db) => answerQuestion(db, orgId, question, limit));
+        const text =
+          rows.length === 0
+            ? "No sales data for your company yet."
+            : `${QUESTIONS[question].describe}:\n${rows.map((r) => "- " + Object.values(r).join(" | ")).join("\n")}`;
+        return { content: [{ type: "text" as const, text }], structuredContent: { question, rows } };
+      });
+    },
+  );
+
+  server.registerTool(
+    "compare_designs",
+    {
+      title: "Compare the spreadsheet with the normalized tables",
+      description:
+        "Show what goes wrong in the original flat spreadsheet compared with the normalized tables, for one problem: " +
+        Object.entries(COMPARISONS).map(([k, v]) => `${k} (${v})`).join("; ") +
+        ". Use it when the user asks why the data was redesigned, or why the old spreadsheet gave a strange answer.",
+      inputSchema: z.object({ comparison: ComparisonName.describe("Which problem to compare") }),
+      outputSchema: z.object({ comparison: z.string(), spreadsheet: z.unknown(), normalized: z.unknown(), finding: z.string() }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ comparison }, ctx) => {
+      const { orgId } = getTenant(ctx);
+      return safely(ctx, async () => {
+        const result = await forTenant(ctx, (db) => compareDesigns(db, orgId, comparison));
+        const text = `${result.finding}
+
+Spreadsheet: ${JSON.stringify(result.spreadsheet)}
+Normalized: ${JSON.stringify(result.normalized)}`;
+        return { content: [{ type: "text" as const, text }], structuredContent: { comparison, ...result } };
+      });
+    },
+  );
+
+  server.registerTool(
+    "list_orders",
+    {
+      title: "List orders",
+      description:
+        "List the company's orders, newest first, one page at a time. Filter by date range, order_id, customer_id or product_id. " +
+        "Each order shows its id, reference, date, customer, number of lines and total. If next_cursor is not null, " +
+        "call again with that cursor (and the same filters) to get the next page. Use get_sales_summary for totals instead " +
+        "of paging through everything.",
+      inputSchema: ListOrdersInput,
+      outputSchema: z.object({
+        orders: z.array(
+          z.object({
+            order_id: z.number(),
+            order_ref: z.string(),
+            order_date: z.string(),
+            customer_id: z.number(),
+            customer: z.string(),
+            lines: z.number(),
+            total: z.number(),
+          }),
+        ),
+        next_cursor: z.string().nullable(),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (input, ctx) => {
+      const { orgId } = getTenant(ctx);
+      return safely(ctx, async () => {
+        const page = await forTenant(ctx, (db) => listOrders(db, orgId, input));
+        const text =
+          page.orders.length === 0
+            ? "No orders match."
+            : page.orders
+                .map((o) => `- #${o.order_id} ${o.order_ref} ${o.order_date} ${o.customer} (id ${o.customer_id}): ${o.lines} line(s), ${money(o.total)}`)
+                .join("\n") + (page.next_cursor ? `\nMore orders: call again with cursor "${page.next_cursor}".` : "\nThat's the last page.");
+        return { content: [{ type: "text" as const, text }], structuredContent: page };
+      });
+    },
+  );
+
+  server.registerTool(
+    "get_sales_summary",
+    {
+      title: "Summarize sales",
+      description:
+        "Total the company's sales by month, by product or by customer, optionally for a date range: orders, units and " +
+        "revenue per group, plus overall totals. Use this for 'how much did we sell...' questions instead of listing orders.",
+      inputSchema: SummaryInput,
+      outputSchema: z.object({
+        group_by: z.string(),
+        rows: z.array(z.object({ key: z.string(), orders: z.number(), units: z.number(), revenue: z.number() })),
+        totals: z.object({ orders: z.number(), units: z.number(), revenue: z.number(), groups: z.number() }),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (input, ctx) => {
+      const { orgId } = getTenant(ctx);
+      return safely(ctx, async () => {
+        const summary = await forTenant(ctx, (db) => salesSummary(db, orgId, input));
+        const t = summary.totals;
+        const text =
+          t.groups === 0
+            ? "No sales in that range."
+            : `Total: ${t.orders} orders, ${t.units} units, ${money(t.revenue)} revenue across ${t.groups} ${input.group_by}(s).\n` +
+              summary.rows.map((r) => `- ${r.key}: ${r.orders} orders, ${r.units} units, ${money(r.revenue)}`).join("\n");
+        return { content: [{ type: "text" as const, text }], structuredContent: summary };
+      });
+    },
+  );
+
+  server.registerTool(
+    "create_order",
+    {
+      title: "Create an order",
+      description:
+        "Record a new order for one of the company's customers, with 1 to 20 product lines. Each line's price is copied " +
+        "from the product's current list price. The order and all its lines are saved together or not at all. " +
+        "Find customer_id and product ids first (list_orders, answer_business_question), and confirm the order with the user " +
+        "before calling this.",
+      inputSchema: CreateOrderInput,
+      outputSchema: z.object({
+        order_id: z.number(),
+        order_ref: z.string(),
+        order_date: z.string(),
+        customer: z.string(),
+        lines: z.array(
+          z.object({ line_no: z.number(), product_id: z.number(), product: z.string(), quantity: z.number(), unit_price: z.number() }),
+        ),
+        total: z.number(),
+      }),
+      // It adds a row and changes nothing that exists; calling it twice makes two orders.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (input, ctx) => {
+      const { orgId } = getTenant(ctx);
+      return safely(ctx, async () => {
+        const order = await forTenant(ctx, (db) => createOrder(db, orgId, input));
+        const text =
+          `Created order ${order.order_ref} (#${order.order_id}) for ${order.customer} on ${order.order_date}:\n` +
+          order.lines.map((l) => `- ${l.quantity} x ${l.product} @ ${money(l.unit_price)}`).join("\n") +
+          `\nTotal: ${money(order.total)}`;
+        return { content: [{ type: "text" as const, text }], structuredContent: order };
+      });
+    },
+  );
+
+  server.registerTool(
+    "list_company_members",
+    {
+      title: "List company members",
+      description:
+        "List the people in your company with their email and role (admin or member). Only company admins can use this; " +
+        "for anyone else it explains that an admin is needed.",
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        members: z.array(z.object({ name: z.string(), email: z.string(), role: z.string(), joinedAt: z.string() })),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (_args, ctx) => {
+      const tenant = getTenant(ctx);
+      // The role was looked up in the member table for THIS request.
+      if (tenant.role !== "admin") {
+        return toolError(
+          "Forbidden (403): only company admins can list members. Ask an admin of your company if you need this.",
+        );
+      }
+      // Scoped to the caller's company from the token, never from input.
+      const rows = await env.DB.prepare(
+        `SELECT u.name AS name, u.email AS email, m.role AS role, m.createdAt AS joinedAt
+           FROM member m JOIN user u ON u.id = m.userId
+          WHERE m.organizationId = ?
+          ORDER BY m.createdAt ASC
+          LIMIT 200`,
+      )
+        .bind(tenant.orgId)
+        .all<{ name: string; email: string; role: string; joinedAt: string | number }>();
+      const members = rows.results.map((r) => ({
+        name: r.name,
+        email: r.email,
+        role: r.role,
+        joinedAt: new Date(r.joinedAt).toISOString(),
+      }));
+      return {
+        content: [
+          {
+            type: "text",
+            text: `${members.length} member(s):\n${members.map((m) => `- ${m.name} <${m.email}> (${m.role})`).join("\n")}`,
+          },
+        ],
+        structuredContent: { members },
+      };
+    },
+  );
+
+  registerCompanyTools(server);
+  registerRetrievalTools(server);
+  return server;
+}
+
+// Created once when the Worker starts. It holds no request data.
+// `legacy: "reject"` serves only 2026-07-28 requests, as Better Auth's MCP
+// plugin recommends: every request carries its own token and protocol version.
+export const mcpHandler = createMcpHandler(buildServer, { route: "/mcp", legacy: "reject" });
