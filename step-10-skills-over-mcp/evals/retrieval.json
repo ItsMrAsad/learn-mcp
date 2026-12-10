@@ -1,0 +1,14 @@
+[
+  { "company": "shared", "question": "Can a salesperson offer a price break without approval?", "expected": { "document": "Sales policy", "line": 1 } },
+  { "company": "shared", "question": "How long do customers have to send back unopened goods?", "expected": { "document": "Sales policy", "line": 2 } },
+  { "company": "shared", "question": "How much time do buyers with approved credit have to settle invoices?", "expected": { "document": "Sales policy", "line": 3 } },
+  { "company": "shared", "question": "How soon should a buyer notify us about damaged goods?", "expected": { "document": "Sales policy", "line": 4 } },
+  { "company": "shared", "question": "What is the smallest wholesale purchase we accept?", "expected": { "document": "Sales policy", "line": 5 } },
+  { "company": "shared", "question": "When can employees take parental leave?", "expected": "abstain" },
+  { "company": "enterprise", "question": "Can a salesperson offer a price break without approval?", "expected": { "document": "Sales policy", "line": 1 } },
+  { "company": "enterprise", "question": "Can a customer send back an unopened item after three weeks?", "expected": { "document": "Sales policy", "line": 2 } },
+  { "company": "enterprise", "question": "When are approved credit invoices due?", "expected": { "document": "Sales policy", "line": 3 } },
+  { "company": "enterprise", "question": "What is the reporting deadline for a broken item at delivery?", "expected": { "document": "Sales policy", "line": 4 } },
+  { "company": "enterprise", "question": "How much is the minimum value of a wholesale purchase?", "expected": { "document": "Sales policy", "line": 5 } },
+  { "company": "enterprise", "question": "What is the password for the office Wi-Fi?", "expected": "abstain" }
+]
