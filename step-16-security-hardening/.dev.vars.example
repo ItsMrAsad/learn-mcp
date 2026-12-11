@@ -1,0 +1,22 @@
+# Copy this file to .dev.vars for local development. Never commit .dev.vars.
+
+# A long random secret Better Auth uses to sign cookies and the OAuth query.
+# Make one with:  node -e "console.log(crypto.randomBytes(32).toString('base64'))"
+BETTER_AUTH_SECRET=replace-with-a-long-random-secret
+
+# The local address of the Worker (cf dev).
+BETTER_AUTH_URL=http://localhost:8787
+
+# The Worker itself has NO database password: it uses the Hyperdrive binding.
+# The OWNER connection strings, used only by the scripts (migrate, app-role,
+# seed), go in a separate git-ignored file, .env.owner:
+#
+#   DATABASE_URL=postgresql://owner:password@ep-....neon.tech/neondb?sslmode=require            # shared branch step-16
+#   ENTERPRISE_DATABASE_URL=postgresql://owner:password@ep-....neon.tech/neondb?sslmode=require # dedicated branch step-16
+#   DEV_DATABASE_URL=postgresql://owner:password@ep-....neon.tech/neondb?sslmode=require        # branch step-16-dev
+#
+# Neon console: the branch > Connect > connection pooling OFF > copy the string.
+
+# Signs the confirmations for destructive tools (step 16). Make one with:
+#   node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"
+CONFIRM_KEY=replace-with-a-long-random-value
