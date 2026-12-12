@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "note": "20 realistic prompts: two for each of ten intents. 'tools' lists the tools a good answer calls, in order. 'widgets' lists the widget each tool opens, in the same order ('none' means the answer is text only). The offline test (test/dashboard-intents.test.ts) checks that every tool exists and that the server opens the widget listed here. Run the prompts by hand in Claude and ChatGPT and record what each client did (see the step README). Close calls on purpose: 'Show me a chart of which products...' should open the chart, while 'What are our top 5 products...' should answer in text.",
+  "intents": [
+    { "id": 1, "intent": "Headline numbers", "prompt": "How did we do last quarter?", "tools": ["show_kpis"], "widgets": ["kpis"] },
+    { "id": 2, "intent": "Headline numbers", "prompt": "What were our total sales in March 2026?", "tools": ["show_kpis"], "widgets": ["kpis"] },
+    { "id": 3, "intent": "Trend chart", "prompt": "Show me revenue by month for this year.", "tools": ["get_sales_summary"], "widgets": ["sales"] },
+    { "id": 4, "intent": "Trend chart", "prompt": "Chart our monthly revenue for January to June 2026.", "tools": ["get_sales_summary"], "widgets": ["sales"] },
+    { "id": 5, "intent": "Product chart", "prompt": "Show me a chart of which products bring in the most money.", "tools": ["get_sales_summary"], "widgets": ["sales"] },
+    { "id": 6, "intent": "Product chart", "prompt": "Show revenue by product for 2026 as a chart.", "tools": ["get_sales_summary"], "widgets": ["sales"] },
+    { "id": 7, "intent": "Order table", "prompt": "Show the orders from January to March 2026.", "tools": ["list_orders"], "widgets": ["orders"] },
+    { "id": 8, "intent": "Order table", "prompt": "Show every order for customer 7.", "tools": ["list_orders"], "widgets": ["orders"] },
+    { "id": 9, "intent": "Find an order", "prompt": "Find order 1042.", "tools": ["list_orders"], "widgets": ["orders"] },
+    { "id": 10, "intent": "Find an order", "prompt": "Which orders included product 12?", "tools": ["list_orders"], "widgets": ["orders"] },
+    { "id": 11, "intent": "Order form", "prompt": "Open the order form so I can fill it in.", "tools": ["open_order_form"], "widgets": ["order-form"] },
+    { "id": 12, "intent": "Order form", "prompt": "I need to enter a new order for a customer.", "tools": ["open_order_form"], "widgets": ["order-form"] },
+    { "id": 13, "intent": "Report status", "prompt": "Is my 2026 sales report finished yet?", "tools": ["get_report_status"], "widgets": ["task-status"] },
+    { "id": 14, "intent": "Report status", "prompt": "Check on the sales report I started earlier.", "tools": ["get_report_status"], "widgets": ["task-status"] },
+    { "id": 15, "intent": "Monthly review", "prompt": "Prepare the monthly sales review for November 2026.", "tools": ["show_kpis", "get_sales_summary", "list_orders"], "widgets": ["kpis", "sales", "orders"] },
+    { "id": 16, "intent": "Monthly review", "prompt": "Write our month-end review for October, with the orders behind it.", "tools": ["show_kpis", "get_sales_summary", "list_orders"], "widgets": ["kpis", "sales", "orders"] },
+    { "id": 17, "intent": "Ranked answer in text", "prompt": "What are our top 5 products by revenue?", "tools": ["answer_business_question"], "widgets": ["none"] },
+    { "id": 18, "intent": "Ranked answer in text", "prompt": "Which products have not been selling?", "tools": ["answer_business_question"], "widgets": ["none"] },
+    { "id": 19, "intent": "Facts in text", "prompt": "What does our refund policy say?", "tools": ["search_sales_policy"], "widgets": ["none"] },
+    { "id": 20, "intent": "Facts in text", "prompt": "What currency and fiscal year do we use?", "tools": ["get_company_settings"], "widgets": ["none"] }
+  ]
+}

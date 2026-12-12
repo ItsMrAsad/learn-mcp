@@ -1,0 +1,69 @@
+import type { App } from "@modelcontextprotocol/ext-apps";
+import { useState } from "react";
+import type { z } from "zod";
+import { ListOrdersInput, OrderPage } from "../src/order-schemas";
+import { errorMessage, formatCount, formatMoney, mount, readResult } from "./host";
+import { DataTable } from "./library";
+
+const COLUMNS = [
+  { label: "Reference" },
+  { label: "Date" },
+  { label: "Customer" },
+  { label: "Lines", numeric: true },
+  { label: "Total", numeric: true },
+];
+
+function OrdersTable({ app, firstPage, filters }: {
+  app: App;
+  firstPage: z.output<typeof OrderPage>;
+  filters: z.output<typeof ListOrdersInput> | undefined;
+}) {
+  const [page, setPage] = useState(firstPage);
+  const [number, setNumber] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function next() {
+    if (!filters || !page.next_cursor || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await app.callServerTool({
+        name: "list_orders",
+        arguments: { ...filters, cursor: page.next_cursor },
+      });
+      setPage(readResult(OrderPage, result));
+      setNumber(number + 1);
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <main>
+    <header><h1 id="orders-title">Orders</h1><p>Newest first</p></header>
+    {page.orders.length ? <DataTable
+      titleId="orders-title"
+      columns={COLUMNS}
+      rows={page.orders.map((order) => ({
+        key: order.order_id,
+        cells: [order.order_ref, order.order_date, order.customer, formatCount(order.lines), formatMoney(order.total)],
+      }))}
+    /> : <p role="status">No orders match these filters.</p>}
+    <footer>
+      <span role="status">Page {number} · {page.orders.length} orders</span>
+      {filters && page.next_cursor && <button type="button" disabled={busy} onClick={() => void next()}>
+        {busy ? "Loading…" : "Next page"}
+      </button>}
+    </footer>
+    {error && <p role="alert">{error}</p>}
+  </main>;
+}
+
+mount("Stockroom Orders", OrderPage, (app, state, input) => {
+  if (!state) return <p role="status">Loading orders…</p>;
+  if ("error" in state) return <p role="alert">{state.error}</p>;
+  const filters = ListOrdersInput.safeParse(input);
+  return <OrdersTable app={app} firstPage={state.data} filters={filters.data} />;
+});
